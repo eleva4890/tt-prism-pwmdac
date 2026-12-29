@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -43,7 +44,10 @@ def main():
 
     dig_design = json.loads((dig_dir / 'design.json').read_text(encoding='utf-8'))
     try:
-        rtl = resolve_contained_rtl(dig_dir, str(dig_design.get('rtl', '')))
+        rtl_name = str(dig_design.get('rtl', ''))
+        if rtl_name != 'tt_um_prism_pwmdac_dig.v':
+            raise ValueError(f'RTL filename must be pinned to tt_um_prism_pwmdac_dig.v, got {rtl_name!r}')
+        rtl = resolve_contained_rtl(dig_dir, rtl_name)
         rtl_ok = True
         rtl_errs = []
     except Exception as exc:
@@ -99,7 +103,7 @@ def main():
                         )
                         raw_hasher.update(raw_v)
                         code_est = vavg / lsb_v
-                        err_lsb = int(round(abs(code_est - code)))
+                        err_lsb = int(math.ceil(abs(code_est - code) - 1e-9))
                         c_inl = max(c_inl, err_lsb)
                     per_corner_inl[cid] = c_inl
                     worst_inl = max(worst_inl, c_inl)

@@ -11,7 +11,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 FORBIDDEN_SPICE_RE = re.compile(
-    r'(?im)^\s*\.(?:include|lib|control|endc|end|save|meas|alter|option|options|shell|system)\b'
+    r'(?im)^\s*\.(?:include|lib|control|endc|end|save|meas|alter|option|options|shell|system|ic|temp|param|nodeset|func|model)\b'
 )
 REQUIRED_SUBCKT_RE = re.compile(
     r'(?im)^\s*\.subckt\s+lpf_buf\s+in\s+out\s+vdd\s+vss\s*$'
@@ -247,8 +247,8 @@ Cwire in 0 {wire_cap_ff}f
 {lpf_text}
 Xdut in out vdd vss lpf_buf
 .control
-tran 50n 220u 200u uic
-meas tran vavg avg v(out) from=200u to=220u
+tran 50n 256u 200u uic
+meas tran vavg avg v(out) from=200u to=256u
 print vavg
 quit
 .endc
@@ -328,6 +328,7 @@ module tb;
       clk=1; #5;
       if (pwm_out === 1'b1) ones = ones + 1;
       else if (pwm_out !== 1'b0) xz_cnt = xz_cnt + 1;
+      if ((^uo_out === 1'bx) || (uo_out[0] !== pwm_out)) xz_cnt = xz_cnt + 1;
       clk=0; #5;
     end
     $display("ONES=%0d WD=%0d XZ=%0d RSTBAD=%0d WDEARLY=%0d", ones, watchdog_ok, xz_cnt, rst_bad, wd_early_bad);
@@ -402,7 +403,7 @@ def inspect_workspace_gds(gds_path: Path, *, max_w_um: float = 160.0, max_h_um: 
             "    raise SystemExit(0)\n"
             "w_um = bbox.width(); h_um = bbox.height()\n"
             "max_w = float(os.environ['KLAYOUT_MAX_W']); max_h = float(os.environ['KLAYOUT_MAX_H'])\n"
-            "if w_um > max_w + 1e-6 or h_um > max_h + 1e-6 or bbox.left < -1e-6 or bbox.bottom < -1e-6:\n"
+            "if w_um > max_w + 1e-6 or h_um > max_h + 1e-6 or bbox.left < -1e-6 or bbox.bottom < -1e-6 or bbox.right > max_w + 1e-6 or bbox.top > max_h + 1e-6:\n"
             "    res['errors'].append('GDS bbox out of tile bounds')\n"
             "met2_idx = layout.find_layer(10, 0)\n"
             "pwm_cap_ff = 0.0; pwm_len_um = 0.0; shape_count = 0\n"

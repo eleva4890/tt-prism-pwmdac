@@ -151,14 +151,14 @@
         "cases": {
           "bad": {
             "expected": {
-              "inl_lsb": 5
+              "inl_lsb": 6
             },
             "input": "verify/fixtures/g1/top_bad.json",
             "sha256": "10aa1a110b0b4cb66e244b7d35bfe94298d68c41cac6c3a2fcbda88228ed76be"
           },
           "good": {
             "expected": {
-              "inl_lsb": 1
+              "inl_lsb": 2
             },
             "input": "verify/fixtures/g1/top_good.json",
             "sha256": "e88fb8601d19f35403f2e56713132ec382af2b3a98b6ee563875e45f4b9b228b"
@@ -335,7 +335,7 @@
         "scale": 1,
         "stimulus": "17-code sweep (0,16,32,...,240,255) from iverilog PWM into IHP PDK ngspice lpf_buf + GDS-extracted wire_cap_ff",
         "unit": "LSB",
-        "window": "steady-state full-period mean Vout (200..220 us)"
+        "window": "steady-state mean Vout (200..256 us)"
       },
       "R_RIPPLE": {
         "assumption_ids": [

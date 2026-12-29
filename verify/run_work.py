@@ -180,7 +180,8 @@ endmodule
                         duty_frac=ones / 256.0, wire_cap_ff=126, td=td, tag=f'qi_{c}'
                     )
                     code_meas = vavg / (1.2 / 256.0)
-                    max_inl = max(max_inl, int(round(abs(code_meas - c))))
+                    import math as _m
+                    max_inl = max(max_inl, int(_m.ceil(abs(code_meas - c) - 1e-9)))
                 obs = {'inl_lsb': max_inl}
             valid = True
         else:
@@ -343,7 +344,10 @@ def _measure_digital(plan: dict, contract: dict):
     design = json.loads(design_bytes.decode('utf-8'))
     must = contract['must']['W_digital']
     try:
-        rtl = resolve_contained_rtl(dig_dir, str(design.get('rtl', '')))
+        rtl_name = str(design.get('rtl', ''))
+        if rtl_name != 'tt_um_prism_pwmdac_dig.v':
+            raise ValueError(f'RTL filename must be pinned to tt_um_prism_pwmdac_dig.v, got {rtl_name!r}')
+        rtl = resolve_contained_rtl(dig_dir, rtl_name)
     except Exception as exc:
         out = {
             'schema': 'prism.work-measurement/v1',
@@ -359,7 +363,9 @@ def _measure_digital(plan: dict, contract: dict):
         _emit_review(out, 'W_digital', {}, 'digital_trace.json', canonical({'errors': [str(exc)]}))
         return out
 
-    top_module = str(design.get('top_module', 'tt_um_prism_pwmdac_dig'))
+    top_module = str(design.get('top_module', ''))
+    if top_module != 'tt_um_prism_pwmdac_dig':
+        raise ValueError(f'top_module must be pinned to tt_um_prism_pwmdac_dig, got {top_module!r}')
     codes = [0, 64, 128, 192, 255]
     spec = plan['design_contract']['requirements']['R_DUTY']
     spec_sha = sha256(canonical(spec)).hexdigest()
