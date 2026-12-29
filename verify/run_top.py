@@ -279,7 +279,6 @@ quit
             'pex_ripple_mvpp': pex_ripple_mv,
             'wire_cap_ff': wire_cap_ff,
         },
-        'budget_usage': {'area_um2': total_area, 'idd_ua': total_idd},
         'artifacts': artifacts,
     }
     print(json.dumps(out, sort_keys=True))
