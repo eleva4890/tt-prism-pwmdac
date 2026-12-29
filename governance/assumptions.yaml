@@ -10,6 +10,6 @@ assumptions:
     rationale: Initial Tiny Tapeout 1x1 route estimate between W_digital pwm_out and W_analog LPF input
     verified_by_node: I_top
     verified_metric: wire_cap_ff
-    conditions: [tt, ss, ff]
+    conditions: tt, ss, ff
     margin: 50 fF
     retreat: Re-size RC filter or insert buffer if post-route cap exceeds 200 fF
