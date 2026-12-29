@@ -7,20 +7,21 @@ reserve:
   idd_ua: 14
 allocations:
   W_analog:
-    area_um2: 5600
-    idd_ua: 30
-  W_digital:
-    area_um2: 7600
-    idd_ua: 36
-estimates:
-  W_analog:
-    area_um2: 4400
-    idd_ua: 22
-  W_digital:
     area_um2: 5200
     idd_ua: 28
+  W_digital:
+    area_um2: 7200
+    idd_ua: 34
+estimates:
+  W_analog:
+    area_um2: 4480
+    idd_ua: 20
+  W_digital:
+    area_um2: 5200
+    idd_ua: 24
 eco:
   allowed_pairs:
-    - [W_analog, W_digital]
+  - - W_analog
+    - W_digital
   max_transfers_per_pair: 2
 eco_history: []

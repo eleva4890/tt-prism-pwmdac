@@ -1,54 +1,53 @@
-"""Real EDA feasibility study for tt_um_prism_pwmdac (ngspice RC check + budget envelope)."""
+"""Hardened Feasibility Study: real IHP PDK ngspice across tt/ss/ff + yosys stat area."""
+from __future__ import annotations
+
 from hashlib import sha256
 import json
-import math
 from pathlib import Path
-import subprocess
 from tempfile import TemporaryDirectory
 
-
-def _ngspice_ripple_mv(r_ohm: int, c_pf: int, vdd_mv: int = 1800) -> int:
-    # Real ngspice transient simulation of 1st-order RC filter under 1 MHz 50% PWM square wave
-    with TemporaryDirectory(prefix='tt-feas-') as td:
-        cir = Path(td) / 'rc.cir'
-        out = Path(td) / 'wave.txt'
-        cir.write_text(f"""* Feasibility RC check
-Vpwm in 0 PULSE(0 {vdd_mv/1000:.3f} 0 1n 1n 498n 1u)
-R1 in mid {r_ohm}
-C1 mid 0 {c_pf}p IC=0.6
-Rload mid 0 10Meg
-.control
-tran 20n 80u 60u uic
-set wr_singlescale
-wrdata {out} v(mid)
-quit
-.endc
-.end
-""", encoding='utf-8')
-        res = subprocess.run(['ngspice', '-n', '-b', str(cir)], capture_output=True, text=True, timeout=30)
-        if res.returncode != 0 or not out.is_file():
-            raise RuntimeError(f'ngspice failed: {res.stderr[:200]}')
-        vals = [float(line.split()[1]) for line in out.read_text(encoding='utf-8').splitlines() if line.strip()]
-        if not vals:
-            raise RuntimeError('ngspice produced empty waveform')
-        return int(math.ceil((max(vals) - min(vals)) * 1000.0))
+from common import (
+    resolve_contained_rtl,
+    run_yosys_synth,
+    simulate_lpf_pvt_point,
+    validate_and_measure_lpf_netlist,
+)
 
 
 def main():
     contract = json.loads(Path('governance/contract.json').read_text(encoding='utf-8'))
-    ana = json.loads(Path('workspace/cells/W_analog/design.json').read_text(encoding='utf-8'))
-    dig = json.loads(Path('workspace/cells/W_digital/design.json').read_text(encoding='utf-8'))
-    r_ohm = int(ana['r_ohm'])
-    c_pf = int(ana['c_pf'])
-    ripple_mv = _ngspice_ripple_mv(r_ohm, c_pf, 1200)
-    est_area = int(ana['area_um2']) + int(dig['area_um2'])
-    est_idd = int(ana['idd_ua']) + int(dig['idd_ua'])
+    cir_ok, cir_errs, cir_info = validate_and_measure_lpf_netlist(Path('workspace/cells/W_analog/lpf_buf.cir'))
+    if not cir_ok:
+        raise RuntimeError(f'lpf_buf.cir invalid: {cir_errs}')
+    dig_dir = Path('workspace/cells/W_digital')
+    dig = json.loads((dig_dir / 'design.json').read_text(encoding='utf-8'))
+    rtl = resolve_contained_rtl(dig_dir, str(dig.get('rtl', '')))
+
+    raw_hasher = sha256()
+    worst_ripple = 0
+    worst_ana_idd = 0
+    with TemporaryDirectory(prefix='tt-feas-') as td_s:
+        td = Path(td_s)
+        for crn, vdd_mv, temp_c in [('tt', 1200, 27), ('ss', 1080, -40), ('ff', 1320, 85)]:
+            rip_mv, idd_ua, raw = simulate_lpf_pvt_point(
+                cir_info['text'], corner=crn, vdd_mv=vdd_mv, temp_c=temp_c,
+                wire_cap_ff=0, td=td, tag=f'feas_{crn}',
+            )
+            raw_hasher.update(raw)
+            worst_ripple = max(worst_ripple, rip_mv)
+            worst_ana_idd = max(worst_ana_idd, idd_ua)
+        synth_ok, dig_area, dig_idd, raw_ys = run_yosys_synth(rtl, str(dig.get('top_module', 'tt_um_prism_pwmdac_dig')), td)
+        raw_hasher.update(raw_ys)
+
+    est_area = cir_info['area_um2'] + dig_area
+    est_idd = worst_ana_idd + dig_idd
     max_ripple = int(contract['must']['W_analog']['ripple_mvpp_max'])
-    raw_sha = sha256(json.dumps({'ana': ana, 'dig': dig, 'ripple': ripple_mv}, sort_keys=True).encode()).hexdigest()
-    ok = ripple_mv <= max_ripple and est_area <= 16000 and est_idd <= 80
+    raw_sha = raw_hasher.hexdigest()
+    ok = synth_ok and worst_ripple <= max_ripple and est_area <= 16000 and est_idd <= 80
+
     report = {
         'schema': 'prism.feasibility-study/v1',
-        'recipe': 'tt-feasibility/v1',
+        'recipe': 'tt-feasibility/v2',
         'verdict': 'FEASIBLE' if ok else 'INFEASIBLE',
         'selected_option_id': 'OPT_RC1_SDM' if ok else '',
         'options_evaluated': [
@@ -62,11 +61,11 @@ def main():
             },
             {
                 'option_id': 'OPT_RC1_SDM',
-                'title': '1st-order Sigma-Delta PWM + RC LPF/Buffer',
+                'title': '1st-order Sigma-Delta PWM + IHP rhigh/cap_cmomf LPF',
                 'status': 'SELECTED' if ok else 'RULED_OUT',
                 'dag_wave_summary': 'Wave 1 [W_analog, W_digital] -> I_top',
-                'key_metrics': f'Area={est_area}/16000 um2, Idd={est_idd}/80 uA, Ripple={ripple_mv}/{max_ripple} mVpp',
-                'verdict_reason': 'Fits 1x1 Tiny Tapeout tile with >=15% physical reserve',
+                'key_metrics': f'Area={est_area}/16000 um2, Idd={est_idd}/80 uA, WorstRipple={worst_ripple}/{max_ripple} mVpp',
+                'verdict_reason': 'Fits 1x1 Tiny Tapeout tile with >=15% physical reserve across tt/ss/ff',
             },
         ],
         'analytical_bounds': [
@@ -97,7 +96,7 @@ def main():
                 'hard_limit_text': '80',
                 'predicted_worst_text': str(est_idd),
                 'unit': 'uA',
-                'worst_condition': 'tt_1v2',
+                'worst_condition': 'ff_1v32_85c',
                 'margin_ppm': ((80 - est_idd) * 1000000) // 80,
                 'margin_text': f'{80 - est_idd:+d} uA',
                 'passed': est_idd <= 80,
@@ -108,26 +107,26 @@ def main():
                 'parameter': 'Ripple',
                 'direction': 'max',
                 'hard_limit_scaled': max_ripple,
-                'predicted_worst_scaled': ripple_mv,
+                'predicted_worst_scaled': worst_ripple,
                 'scale': 1,
                 'hard_limit_text': str(max_ripple),
-                'predicted_worst_text': str(ripple_mv),
+                'predicted_worst_text': str(worst_ripple),
                 'unit': 'mVpp',
-                'worst_condition': 'tt_1v2_1MHz',
-                'margin_ppm': ((max_ripple - ripple_mv) * 1000000) // max_ripple,
-                'margin_text': f'{max_ripple - ripple_mv:+d} mVpp',
-                'passed': ripple_mv <= max_ripple,
+                'worst_condition': 'ff_1v32_85c',
+                'margin_ppm': ((max_ripple - worst_ripple) * 1000000) // max_ripple,
+                'margin_text': f'{max_ripple - worst_ripple:+d} mVpp',
+                'passed': worst_ripple <= max_ripple,
             },
         ],
         'pdk_probes': [
             {
-                'probe_id': 'PROBE_NGSPICE_RC',
-                'tool': 'ngspice-42',
+                'probe_id': 'PDK-RC-CORNERS',
+                'tool': 'ngspice-42 (IHP SG13CMOS5L rhigh+cap_cmomf OSDI)',
                 'corners': ['tt', 'ss', 'ff'],
-                'passed': ok,
-                'summary': f'ngspice RC ripple={ripple_mv} mVpp (limit {max_ripple} mVpp)',
+                'summary': f'Worst ripple across tt/ss/ff={worst_ripple} mVpp, worst analog Idd={worst_ana_idd} uA',
+                'passed': worst_ripple <= max_ripple,
                 'raw_sha256': raw_sha,
-            }
+            },
         ],
         'budget_envelope': {
             'area_um2': {
@@ -145,7 +144,11 @@ def main():
                 'unit': 'uA',
             },
         },
-        'bottlenecks': ['Post-route interconnect cap between W_digital and W_analog must stay <= 200 fF (ASM_WIRE_CAP)'],
+        'bottlenecks': [
+            'Post-route interconnect cap between W_digital and W_analog must stay <= 200 fF (ASM_WIRE_CAP)',
+            'cap_cmomf OSDI model returns nominal capacitance only across corners (ASM_CAP_MODEL)',
+            'Unity buffer modeled as Ebuf + Rbias=66k quiescent load (ASM_RBIAS_MODEL)',
+        ],
         'raw_sha256': raw_sha,
     }
     print(json.dumps(report, sort_keys=True))

@@ -16,13 +16,14 @@ module tt_um_prism_pwmdac_dig (
             wd_cnt <= 4'd0;
         end else if (ena) begin
             acc    <= {1'b0, acc[7:0]} + {1'b0, ui_in};
-            wd_cnt <= wd_cnt + 4'd1;
+            if (wd_cnt != 4'hF)
+                wd_cnt <= wd_cnt + 4'd1;
         end else begin
             acc    <= 9'd0;
             wd_cnt <= 4'd0;
         end
     end
-    assign pwm_out     = acc[8];
-    assign watchdog_ok = ena & (|wd_cnt | ~|ui_in);
+    assign pwm_out     = rst_n & ena & acc[8];
+    assign watchdog_ok = rst_n & ena & (wd_cnt >= 4'd2);
     assign uo_out      = {7'b0, pwm_out};
 endmodule

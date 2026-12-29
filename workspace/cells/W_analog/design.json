@@ -1,9 +1,11 @@
 {
-  "area_um2": 4400,
-  "c_pf": 360,
+  "c_l_um": 10.0,
+  "c_mult": 34,
+  "c_w_um": 10.0,
   "cell": "W_analog",
-  "idd_ua": 22,
   "netlist": "lpf_buf.cir",
-  "r_ohm": 120000,
-  "ripple_mvpp_est": 15
+  "r_l_um": 180.0,
+  "r_segments": 10,
+  "r_w_um": 0.5,
+  "topology": "10x_rhigh_34x_cap_cmomf_ideal_buf"
 }

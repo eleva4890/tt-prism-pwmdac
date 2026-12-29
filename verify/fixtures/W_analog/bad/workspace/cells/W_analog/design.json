@@ -1,9 +1,4 @@
 {
-  "area_um2": 4400,
-  "c_pf": 2,
   "cell": "W_analog",
-  "idd_ua": 22,
-  "netlist": "lpf_buf.cir",
-  "r_ohm": 500,
-  "ripple_mvpp_est": 900
+  "netlist": "lpf_buf.cir"
 }

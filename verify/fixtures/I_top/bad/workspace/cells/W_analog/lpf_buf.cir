@@ -1,7 +1,8 @@
-* lpf_buf: 1st-order RC low-pass filter + unity buffer (behavioral RC load model for SKY130A 1.8V rail)
+* lpf_buf bad fixture: undersized RC -> high ripple (> 20 mVpp)
 .subckt lpf_buf in out vdd vss
-R1 in mid {r_ohm}
-C1 mid vss {c_pf}p
-Rload mid vss 10Meg
+XR0 in mid vss rhigh w=0.5u l=20u m=1
+XC1 mid vss cap_cmomf w=10u l=10u mmin=1 mmax=4 m=4
+Rbias vdd vss 66k
+Rload mid vss 1G
 Ebuf out vss mid vss 1.0
 .ends lpf_buf

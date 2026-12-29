@@ -1,15 +1,43 @@
 schema: prism.assumptions/v1
 epoch: 1
 assumptions:
-  - id: ASM_WIRE_CAP
-    work: W_analog
-    parameter: top_interconnect_cap_ff
-    assumed_value: 200
-    bound: max
-    unit: fF
-    rationale: Initial Tiny Tapeout 1x1 route estimate between W_digital pwm_out and W_analog LPF input
-    verified_by_node: I_top
-    verified_metric: wire_cap_ff
-    conditions: tt, ss, ff
-    margin: 50 fF
-    retreat: Re-size RC filter or insert buffer if post-route cap exceeds 200 fF
+- id: ASM_WIRE_CAP
+  work: W_analog
+  parameter: top_interconnect_cap_ff
+  assumed_value: 200
+  bound: max
+  unit: fF
+  rationale: Initial Tiny Tapeout 1x1 route estimate between W_digital pwm_out and
+    W_analog LPF input
+  verified_by_node: I_top
+  verified_metric: wire_cap_ff
+  conditions: tt, ss, ff
+  margin: 50 fF
+  retreat: Re-size RC filter or insert buffer if post-route cap exceeds 200 fF
+- id: ASM_CAP_MODEL
+  work: W_analog
+  parameter: cap_cmomf_corner_spread_pct
+  assumed_value: 0
+  bound: max
+  unit: pct
+  rationale: IHP SG13CMOS5L cap_cmomf.lib header discloses nominal capacitance only
+    (no corner/mismatch model)
+  verified_by_node: I_top
+  verified_metric: pex_ripple_mvpp
+  conditions: tt, ss, ff
+  margin: 3 mVpp
+  retreat: Re-evaluate ripple and settling when foundry silicon cap corner models
+    become available
+- id: ASM_RBIAS_MODEL
+  work: W_analog
+  parameter: buffer_quiescent_idd_ua
+  assumed_value: 20
+  bound: max
+  unit: uA
+  rationale: Disclosed behavioral buffer idealization (Ebuf + Rbias=66k) before transistor-level
+    opamp implementation
+  verified_by_node: W_analog
+  verified_metric: idd_ua
+  conditions: tt, ss, ff
+  margin: 8 uA
+  retreat: Replace Ebuf+Rbias with transistor-level buffer before real silicon tapeout

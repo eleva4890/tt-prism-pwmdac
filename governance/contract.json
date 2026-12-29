@@ -8,14 +8,14 @@
       "inl_lsb_max": 2
     },
     "W_analog": {
-      "area_um2_max": 5600,
-      "idd_ua_max": 30,
+      "area_um2_max": 5200,
+      "idd_ua_max": 28,
       "ripple_mvpp_max": 20,
       "settling_us_max": 250
     },
     "W_digital": {
-      "area_um2_max": 7600,
-      "idd_ua_max": 36,
+      "area_um2_max": 7200,
+      "idd_ua_max": 34,
       "pwm_duty_err_lsb_max": 1
     }
   },
