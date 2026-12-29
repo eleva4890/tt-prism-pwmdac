@@ -1,17 +1,26 @@
 {
-  "chip_name": "example-mixed-signal-chip",
+  "chip_name": "tt_um_prism_pwmdac",
+  "epoch": 1,
   "must": {
+    "I_top": {
+      "area_um2_max": 16000,
+      "idd_ua_max": 80,
+      "inl_lsb_max": 2
+    },
     "W_analog": {
-      "area_um2_max": 20000,
+      "area_um2_max": 5600,
       "idd_ua_max": 30,
-      "min_margin_uv": 1000
+      "ripple_mvpp_max": 20,
+      "settling_us_max": 250
     },
     "W_digital": {
-      "area_um2_max": 24000,
-      "idd_ua_max": 15
+      "area_um2_max": 7600,
+      "idd_ua_max": 36,
+      "pwm_duty_err_lsb_max": 1
     }
   },
-  "objective": "Minimize total supply current while maintaining >=10% physical area margin",
-  "pdk": "REPLACE_WITH_TARGET_PDK",
+  "objective": "Minimize ripple and quiescent current inside one 160x100 um Tiny Tapeout tile",
+  "pdk": "ihp-sg13cmos5l",
+  "platform": "tiny-tapeout-ihp-1x1",
   "schema": "prism.chip-contract/v1"
 }

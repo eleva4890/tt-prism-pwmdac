@@ -16,9 +16,10 @@
         "ff"
       ],
       "oracle_cmd": "verify/run_work.py",
-      "recipe": "chip-analog-l3/v1",
+      "recipe": "tt-analog-lpf/v1",
       "required_checks": [
-        "headroom",
+        "ripple",
+        "settling",
         "drc",
         "lvs"
       ],
@@ -35,9 +36,10 @@
         "ff"
       ],
       "oracle_cmd": "verify/run_work.py",
-      "recipe": "chip-digital-l3/v1",
+      "recipe": "tt-digital-sdm/v1",
       "required_checks": [
         "functional",
+        "synth",
         "drc",
         "lvs"
       ],
@@ -45,8 +47,9 @@
     }
   },
   "compute_budget": {
-    "hg2_cpu_minutes": 27,
-    "max_cpu_minutes": 180,
+    "hg2_cpu_minutes": 20,
+    "max_cpu_minutes": 120,
+    "pre_hg1_max_cpu_minutes": 20,
     "reserve_pct": 15,
     "stop_pct": 85,
     "warn_pct": 70
@@ -60,7 +63,358 @@
       "W_digital"
     ]
   },
+  "design_contract": {
+    "distribution": {
+      "ledger_path_sha256": "5574686b88cf85fe1a8d2432f0a136f8776358ec109a7612312c03b06c348348",
+      "repository_id": 1516868852,
+      "signer_sha256": "05c7e3d07eef8eb3d98b88ffe413fd29eee32675599df75918464542edb07c3c"
+    },
+    "inspection": {
+      "gds": "tt_um_prism_pwmdac.gds",
+      "node": "I_top",
+      "schematic": "tt_um_prism_pwmdac.sch"
+    },
+    "model_interpretations": [
+      {
+        "comparison": "Compare ripple with and without extracted top-level interconnect cap in I_top PEX check",
+        "interpretation": "Ideal unity-gain voltage buffer (Ebuf) with explicit RC pole; ignores transistor output impedance",
+        "model": "lpf_buf.cir behavioral buffer",
+        "obligation_id": "OBL_PEX_RIPPLE",
+        "scope": "W_analog pre-layout and I_top integration signoff"
+      }
+    ],
+    "obligations": [
+      {
+        "check": "pex_post_sim",
+        "criterion": "ripple_mvpp <= 20 mVpp with extracted wire cap <= 200 fF",
+        "evidence": "top_trace.json",
+        "id": "OBL_PEX_RIPPLE",
+        "node": "I_top",
+        "owner": "architect",
+        "scope": "I_top final candidate across tt/ss/ff",
+        "source": "HG1 design review",
+        "summary": "Re-evaluate LPF ripple including post-route interconnect cap"
+      }
+    ],
+    "probes": {
+      "environment": {
+        "expected": {
+          "tau_us": 7
+        },
+        "input": "verify/fixtures/g1/probe_env.json",
+        "sha256": "846ec0014b7c6478c5453f375fc04f69162976d4507ad1f521b8091ad807a34a"
+      },
+      "feasibility": {
+        "expected": {
+          "area_margin_pct": 40
+        },
+        "input": "verify/fixtures/g1/probe_feas.json",
+        "sha256": "2666cbc456638cde37e19101c746888778a4a87188f28e18e2011c6849464a93"
+      },
+      "functional": {
+        "expected": {
+          "duty": 128
+        },
+        "input": "verify/fixtures/g1/probe_func.json",
+        "sha256": "a5530ed7d386f6c49b5f408b0cbbda577c597d01a183c15f25a53167c0b23092"
+      }
+    },
+    "qualification": {
+      "R_DUTY": {
+        "cases": {
+          "bad": {
+            "expected": {
+              "err_lsb": 4
+            },
+            "input": "verify/fixtures/g1/dig_bad.json",
+            "sha256": "82c057f3a0e07bf85255c53e75593f51de7631315980cc90dfbe80f5eab2d554"
+          },
+          "good": {
+            "expected": {
+              "err_lsb": 0
+            },
+            "input": "verify/fixtures/g1/dig_good.json",
+            "sha256": "09478e5f3dfdbbc2e7a617fbc2e90f136376276329a323f8c64690dda0ac0aa1"
+          }
+        },
+        "kind": "digital",
+        "source": "iverilog exact cycle count"
+      },
+      "R_INL": {
+        "cases": {
+          "bad": {
+            "expected": {
+              "inl_lsb": 5
+            },
+            "input": "verify/fixtures/g1/top_bad.json",
+            "sha256": "31b420d7b1bb98297b782087fdbe5a4f5e977ba7201eedcdeb4d33f1da9ef7cf"
+          },
+          "good": {
+            "expected": {
+              "inl_lsb": 0
+            },
+            "input": "verify/fixtures/g1/top_good.json",
+            "sha256": "38fca1bc70e05837b98d0683abf0eaec285b0e28269ae08c69d385f648af03f9"
+          }
+        },
+        "kind": "integration",
+        "source": "end-to-end 5-point DAC code check"
+      },
+      "R_RIPPLE": {
+        "cases": {
+          "bad": {
+            "expected": {
+              "ripple_mvpp": 1200
+            },
+            "input": "verify/fixtures/g1/ana_bad.json",
+            "sha256": "9a7d6e2e37b4dd57f325045fbd3cd6b451fc14cc464c82e0007fe1006925b1a0"
+          },
+          "boundary": {
+            "expected": {
+              "ripple_mvpp": 165
+            },
+            "input": "verify/fixtures/g1/ana_bnd.json",
+            "sha256": "01b8331213801e06c7869b5bda0e31ff47759d48d7b992879c095a2ab8e1baee"
+          },
+          "good": {
+            "expected": {
+              "ripple_mvpp": 80
+            },
+            "input": "verify/fixtures/g1/ana_good.json",
+            "sha256": "ffb88921ceac4926f0b9a5601457c63a98ee4b41fbcd444d49a399593a06c9d2"
+          },
+          "missing": {
+            "expected": {
+              "missing": 1
+            },
+            "expected_valid": false,
+            "input": "verify/fixtures/g1/ana_miss.json",
+            "sha256": "7dc386e22fccb03994ed06cb561164205272a488be8d121895fb86de2c654f39"
+          },
+          "reference": {
+            "expected": {
+              "ripple_mvpp": 72
+            },
+            "input": "verify/fixtures/g1/ana_ref.json",
+            "sha256": "b5ae1fc9775bc4c23011812be1be99393e4d2bed1824d7e10398bbf60b58af90"
+          }
+        },
+        "kind": "waveform",
+        "source": "analytic RC ripple bound vs ngspice"
+      }
+    },
+    "qualification_cmd": "verify/run_l1.py",
+    "requirements": {
+      "R_DUTY": {
+        "calculation": "max |measured_ones - expected_code|",
+        "check": "functional",
+        "conditions": {
+          "ff": {
+            "corner": "ff"
+          },
+          "ss": {
+            "corner": "ss"
+          },
+          "tt": {
+            "corner": "tt"
+          }
+        },
+        "corner_axis": "corner",
+        "direction": "max",
+        "domain": {
+          "corner": [
+            "tt",
+            "ss",
+            "ff"
+          ]
+        },
+        "evidence": "digital_trace.json",
+        "idealizations": [],
+        "invalid_policy": "reject simulation error or X/Z output",
+        "limit_scaled": 1,
+        "metric": "pwm_duty_err_lsb",
+        "mode": "deterministic",
+        "node": "W_digital",
+        "owner": "architect",
+        "requirement_id": "R_DUTY",
+        "rounding": "exact integer",
+        "scale": 1,
+        "stimulus": "iverilog 256-cycle sweep across codes 0, 64, 128, 192, 255",
+        "unit": "LSB",
+        "window": "256 clock cycles after reset"
+      },
+      "R_INL": {
+        "assumption_ids": [
+          "ASM_WIRE_CAP"
+        ],
+        "calculation": "max |vout - ideal_vout| / LSB rounded up",
+        "check": "linearity",
+        "conditions": {
+          "ff": {
+            "corner": "ff"
+          },
+          "ss": {
+            "corner": "ss"
+          },
+          "tt": {
+            "corner": "tt"
+          }
+        },
+        "corner_axis": "corner",
+        "direction": "max",
+        "domain": {
+          "corner": [
+            "tt",
+            "ss",
+            "ff"
+          ]
+        },
+        "evidence": "top_trace.json",
+        "idealizations": [
+          "ideal_unity_buffer"
+        ],
+        "invalid_policy": "reject missing code or non-converged tran",
+        "limit_scaled": 2,
+        "metric": "inl_lsb",
+        "mode": "deterministic",
+        "node": "I_top",
+        "owner": "architect",
+        "requirement_id": "R_INL",
+        "rounding": "ceil integer LSB",
+        "scale": 1,
+        "stimulus": "5-point end-to-end iverilog PWM + ngspice RC sweep",
+        "unit": "LSB",
+        "window": "steady state per code"
+      },
+      "R_RIPPLE": {
+        "assumption_ids": [
+          "ASM_WIRE_CAP"
+        ],
+        "calculation": "peak-to-peak ngspice tran output voltage in mV",
+        "check": "ripple",
+        "conditions": {
+          "ff_1080_-40": {
+            "corner": "ff",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "ff_1080_85": {
+            "corner": "ff",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "ff_1320_-40": {
+            "corner": "ff",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "ff_1320_85": {
+            "corner": "ff",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          },
+          "ss_1080_-40": {
+            "corner": "ss",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "ss_1080_85": {
+            "corner": "ss",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "ss_1320_-40": {
+            "corner": "ss",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "ss_1320_85": {
+            "corner": "ss",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          },
+          "tt_1080_-40": {
+            "corner": "tt",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "tt_1080_85": {
+            "corner": "tt",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "tt_1320_-40": {
+            "corner": "tt",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "tt_1320_85": {
+            "corner": "tt",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          }
+        },
+        "corner_axis": "corner",
+        "direction": "max",
+        "domain": {
+          "corner": [
+            "tt",
+            "ss",
+            "ff"
+          ],
+          "temp_c": {
+            "max": 85,
+            "min": -40,
+            "unit": "C"
+          },
+          "vdd_mv": {
+            "max": 1320,
+            "min": 1080,
+            "unit": "mV"
+          }
+        },
+        "evidence": "analog_trace.json",
+        "idealizations": [
+          "ideal_unity_buffer"
+        ],
+        "invalid_policy": "reject non-converged or missing samples",
+        "limit_scaled": 20,
+        "metric": "ripple_mvpp",
+        "mode": "deterministic",
+        "node": "W_analog",
+        "owner": "architect",
+        "requirement_id": "R_RIPPLE",
+        "rounding": "ceil integer mV",
+        "scale": 1,
+        "stimulus": "1 MHz 50% duty square wave 0..VDD",
+        "unit": "mVpp",
+        "window": "steady state last 20 cycles"
+      }
+    },
+    "schema": "prism.design-contract/v1"
+  },
   "epoch": 1,
+  "integration_gate": {
+    "corners": [
+      "tt",
+      "ss",
+      "ff"
+    ],
+    "node": "I_top",
+    "oracle_cmd": "verify/run_top.py",
+    "recipe": "tt-top-1x1/v1",
+    "required_checks": [
+      "linearity",
+      "drc",
+      "lvs",
+      "pex_post_sim"
+    ],
+    "testbench": "verify/run_top.py"
+  },
+  "measurement_tolerances": {
+    "I_top.inl_lsb": 0,
+    "W_analog.ripple_mvpp": 1
+  },
   "regret_policy": {
     "failure_weight": 1000000,
     "max_defect_risk_ppm": 5000,
@@ -71,23 +425,25 @@
   "schema": "prism.development-plan/v1",
   "subagent_tasks": {
     "W_analog": {
-      "architect": "Define analog topology, corner headroom strategy, and physical floorplan constraints",
-      "builder": "Edit only workspace/cells/W_analog/design.json within frozen budget and contract",
+      "architect": "Design 1st-order RC LPF and unity buffer meeting ripple and settling inside 70x100 um",
+      "builder": "Tune r_ohm and c_pf inside workspace/cells/W_analog/ only",
       "escalation": "level1_eco_or_human_review",
       "max_attempts": 3,
-      "reviewer": "Independently audit W_analog margins, PVT corners, layout sanity, and oracle integrity",
+      "reviewer": "Cross-vendor audit of ripple, settling, and idealization disclosure",
       "write_scope": [
-        "workspace/cells/W_analog/design.json"
+        "workspace/cells/W_analog/design.json",
+        "workspace/cells/W_analog/lpf_buf.cir"
       ]
     },
     "W_digital": {
-      "architect": "Define digital control/interface synthesis targets and area/power ceilings",
-      "builder": "Edit only workspace/cells/W_digital/design.json within frozen budget and contract",
+      "architect": "Design 8-bit 1st-order sigma-delta PWM DAC core with watchdog",
+      "builder": "Edit only workspace/cells/W_digital/ to satisfy duty-cycle accuracy and synthesis area",
       "escalation": "level1_eco_or_human_review",
       "max_attempts": 3,
-      "reviewer": "Independently audit W_digital timing, functional coverage, area utilization, and coupling",
+      "reviewer": "Cross-vendor audit of RTL functionality, reset, and watchdog coverage",
       "write_scope": [
-        "workspace/cells/W_digital/design.json"
+        "workspace/cells/W_digital/design.json",
+        "workspace/cells/W_digital/tt_um_prism_pwmdac_dig.v"
       ]
     }
   }

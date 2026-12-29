@@ -1,0 +1,15 @@
+schema: prism.assumptions/v1
+epoch: 1
+assumptions:
+  - id: ASM_WIRE_CAP
+    work: W_analog
+    parameter: top_interconnect_cap_ff
+    assumed_value: 200
+    bound: max
+    unit: fF
+    rationale: Initial Tiny Tapeout 1x1 route estimate between W_digital pwm_out and W_analog LPF input
+    verified_by_node: I_top
+    verified_metric: wire_cap_ff
+    conditions: [tt, ss, ff]
+    margin: 50 fF
+    retreat: Re-size RC filter or insert buffer if post-route cap exceeds 200 fF

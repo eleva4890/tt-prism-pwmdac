@@ -1,4 +1,6 @@
-die_um: [200, 300]
+die_um: [160, 100]
+tile: 1x1
+platform: tiny-tapeout
 regions_um:
-  W_analog: [0, 0, 200, 160]
-  W_digital: [0, 160, 200, 300]
+  W_analog: [0, 0, 70, 100]
+  W_digital: [70, 0, 160, 100]

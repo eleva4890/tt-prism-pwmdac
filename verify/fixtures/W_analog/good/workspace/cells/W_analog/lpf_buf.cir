@@ -1,0 +1,7 @@
+* lpf_buf: 1st-order RC low-pass filter + unity buffer (behavioral RC load model for SKY130A 1.8V rail)
+.subckt lpf_buf in out vdd vss
+R1 in mid {r_ohm}
+C1 mid vss {c_pf}p
+Rload mid vss 10Meg
+Ebuf out vss mid vss 1.0
+.ends lpf_buf

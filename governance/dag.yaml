@@ -8,12 +8,12 @@ nodes:
     kind: Work
     level: L3
     ports: [budget, analog_out]
-    write_scope: [workspace/cells/W_analog/design.json]
+    write_scope: [workspace/cells/W_analog/design.json, workspace/cells/W_analog/lpf_buf.cir]
   - id: W_digital
     kind: Work
     level: L3
     ports: [budget, digital_io]
-    write_scope: [workspace/cells/W_digital/design.json]
+    write_scope: [workspace/cells/W_digital/design.json, workspace/cells/W_digital/tt_um_prism_pwmdac_dig.v]
   - {id: A_budget_check, kind: Check, ports: []}
   - {id: I_top, kind: Integration, ports: [status]}
 edges:

@@ -1,0 +1,9 @@
+{
+  "area_um2": 5200,
+  "bits": 8,
+  "cell": "W_digital",
+  "cell_count": 42,
+  "idd_ua": 28,
+  "rtl": "tt_um_prism_pwmdac_dig.v",
+  "top_module": "tt_um_prism_pwmdac_dig"
+}
