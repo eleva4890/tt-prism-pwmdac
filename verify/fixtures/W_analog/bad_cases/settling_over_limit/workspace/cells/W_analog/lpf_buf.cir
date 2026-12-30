@@ -1,0 +1,17 @@
+* lpf_buf bad fixture: oversized RC -> settling > 250 us while ripple stays low
+.subckt lpf_buf in out vdd vss
+XR0 in n1 vss rhigh w=0.5u l=450u m=1
+XR1 n1 n2 vss rhigh w=0.5u l=450u m=1
+XR2 n2 n3 vss rhigh w=0.5u l=450u m=1
+XR3 n3 n4 vss rhigh w=0.5u l=450u m=1
+XR4 n4 n5 vss rhigh w=0.5u l=450u m=1
+XR5 n5 n6 vss rhigh w=0.5u l=450u m=1
+XR6 n6 n7 vss rhigh w=0.5u l=450u m=1
+XR7 n7 n8 vss rhigh w=0.5u l=450u m=1
+XR8 n8 n9 vss rhigh w=0.5u l=450u m=1
+XR9 n9 mid vss rhigh w=0.5u l=450u m=1
+XC1 mid vss cap_cmomf w=10u l=10u mmin=1 mmax=4 m=34
+Rbias vdd vss 66k
+Rload mid vss 1G
+Ebuf out vss mid vss 1.0
+.ends lpf_buf

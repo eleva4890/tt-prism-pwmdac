@@ -1,0 +1,5 @@
+{
+  "cell": "W_digital",
+  "rtl": "../../../verify/fixtures/W_digital/good/workspace/cells/W_digital/tt_um_prism_pwmdac_dig.v",
+  "top_module": "tt_um_prism_pwmdac_dig"
+}

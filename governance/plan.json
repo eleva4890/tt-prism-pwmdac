@@ -1,0 +1,607 @@
+{
+  "abort_policy": {
+    "max_oracle_failures": 2,
+    "physical_impossibility_pct": 30,
+    "stagnation_limit": 3
+  },
+  "atomic_gates": {
+    "W_analog": {
+      "budget_axes": [
+        "area_um2",
+        "idd_ua"
+      ],
+      "corners": [
+        "tt",
+        "ss",
+        "ff"
+      ],
+      "oracle_cmd": "verify/run_work.py",
+      "recipe": "tt-analog-lpf/v2",
+      "required_checks": [
+        "ripple",
+        "settling",
+        "drc",
+        "lvs"
+      ],
+      "testbench": "verify/run_work.py"
+    },
+    "W_digital": {
+      "budget_axes": [
+        "area_um2",
+        "idd_ua"
+      ],
+      "corners": [
+        "tt",
+        "ss",
+        "ff"
+      ],
+      "oracle_cmd": "verify/run_work.py",
+      "recipe": "tt-digital-sdm/v2",
+      "required_checks": [
+        "functional",
+        "synth",
+        "drc",
+        "lvs"
+      ],
+      "testbench": "verify/run_work.py"
+    }
+  },
+  "dag": {
+    "integration_nodes": [
+      "I_top"
+    ],
+    "work_nodes": [
+      "W_analog",
+      "W_digital"
+    ]
+  },
+  "design_contract": {
+    "distribution": {
+      "repository_id": 1516868852,
+      "signer_sha256": "05c7e3d07eef8eb3d98b88ffe413fd29eee32675599df75918464542edb07c3c",
+      "ledger_path_sha256": "d6f9047f71791eb9b834565bd6387596ddae82e82518812412b67523f6d6ffc1",
+      "accounting_signers": [
+        "b04d1810458224d8e393b20f2a190c63f1a614703759c034daf17766674cb85a",
+        "380e32217c6ca1d45cf0b8b328ae7c8242146931bb7c092f4a5d8dc8c52d2201"
+      ]
+    },
+    "inspection": {
+      "gds": "tt_um_prism_pwmdac.gds",
+      "node": "I_top",
+      "schematic": "tt_um_prism_pwmdac.sch"
+    },
+    "model_interpretations": [
+      {
+        "comparison": "Compare ripple with and without extracted top-level interconnect cap in I_top PEX check",
+        "interpretation": "Ideal unity-gain voltage buffer (Ebuf) with explicit Rbias=66k quiescent load; ignores transistor output impedance",
+        "model": "lpf_buf.cir behavioral buffer",
+        "obligation_id": "OBL_PEX_RIPPLE",
+        "scope": "W_analog pre-layout and I_top integration signoff"
+      },
+      {
+        "comparison": "Re-evaluate ripple and settling once foundry silicon capacitor corners are released",
+        "interpretation": "IHP SG13CMOS5L cap_cmomf OSDI model returns nominal capacitance across typ/bcs/wcs (no corner/mismatch spread)",
+        "model": "cap_cmomf.lib",
+        "obligation_id": "OBL_PEX_RIPPLE",
+        "scope": "W_analog and I_top corner analysis"
+      }
+    ],
+    "obligations": [
+      {
+        "check": "pex_post_sim",
+        "criterion": "ripple_mvpp <= 20 mVpp with extracted wire cap <= 200 fF",
+        "evidence": "top_trace.json",
+        "id": "OBL_PEX_RIPPLE",
+        "node": "I_top",
+        "owner": "architect",
+        "scope": "I_top final candidate across tt/ss/ff",
+        "source": "HG1 design review",
+        "summary": "Re-evaluate LPF ripple including post-route interconnect cap"
+      }
+    ],
+    "probes": {
+      "environment": {
+        "expected": {
+          "tau_us": 8
+        },
+        "input": "verify/fixtures/g1/probe_env.json",
+        "sha256": "846ec0014b7c6478c5453f375fc04f69162976d4507ad1f521b8091ad807a34a"
+      },
+      "feasibility": {
+        "expected": {
+          "area_margin_pct": 39
+        },
+        "input": "verify/fixtures/g1/probe_feas.json",
+        "sha256": "09944377761c74303406b1b423e15c52b3b4107fed5415e7247eaa7aa94a6f3d"
+      },
+      "functional": {
+        "expected": {
+          "duty": 128
+        },
+        "input": "verify/fixtures/g1/probe_func.json",
+        "sha256": "a5530ed7d386f6c49b5f408b0cbbda577c597d01a183c15f25a53167c0b23092"
+      }
+    },
+    "qualification": {
+      "R_DUTY": {
+        "cases": {
+          "bad": {
+            "expected": {
+              "err_lsb": 4
+            },
+            "input": "verify/fixtures/g1/dig_bad.json",
+            "sha256": "82c057f3a0e07bf85255c53e75593f51de7631315980cc90dfbe80f5eab2d554"
+          },
+          "good": {
+            "expected": {
+              "err_lsb": 0
+            },
+            "input": "verify/fixtures/g1/dig_good.json",
+            "sha256": "09478e5f3dfdbbc2e7a617fbc2e90f136376276329a323f8c64690dda0ac0aa1"
+          }
+        },
+        "kind": "digital",
+        "source": "iverilog exact cycle count with reset/watchdog/XZ checks"
+      },
+      "R_INL": {
+        "cases": {
+          "bad": {
+            "expected": {
+              "inl_lsb": 6
+            },
+            "input": "verify/fixtures/g1/top_bad.json",
+            "sha256": "10aa1a110b0b4cb66e244b7d35bfe94298d68c41cac6c3a2fcbda88228ed76be"
+          },
+          "good": {
+            "expected": {
+              "inl_lsb": 2
+            },
+            "input": "verify/fixtures/g1/top_good.json",
+            "sha256": "e88fb8601d19f35403f2e56713132ec382af2b3a98b6ee563875e45f4b9b228b"
+          }
+        },
+        "kind": "integration",
+        "source": "iverilog PWM + IHP PDK ngspice mean Vout INL"
+      },
+      "R_RIPPLE": {
+        "cases": {
+          "bad": {
+            "expected": {
+              "ripple_mvpp": 556
+            },
+            "input": "verify/fixtures/g1/ana_bad.json",
+            "sha256": "4c785b0b3b56b213cc136b09766245d934e17fed2483400c19a7d3d116e6d482"
+          },
+          "boundary": {
+            "expected": {
+              "ripple_mvpp": 13
+            },
+            "input": "verify/fixtures/g1/ana_bnd.json",
+            "sha256": "4d680d4d2f5d511aec4999bfa1c9310f2087d9c92598ca8c2b5a4ed5683a3abe"
+          },
+          "good": {
+            "expected": {
+              "ripple_mvpp": 12
+            },
+            "input": "verify/fixtures/g1/ana_good.json",
+            "sha256": "41045f225237fe6aa9b9f41f9948ff84b9831cc1e898461ece189bb7f2cba75f"
+          },
+          "missing": {
+            "expected": {
+              "missing": 1
+            },
+            "expected_valid": false,
+            "input": "verify/fixtures/g1/ana_miss.json",
+            "sha256": "7dc386e22fccb03994ed06cb561164205272a488be8d121895fb86de2c654f39"
+          },
+          "reference": {
+            "expected": {
+              "ripple_mvpp": 11
+            },
+            "input": "verify/fixtures/g1/ana_ref.json",
+            "sha256": "11bf6c7d82e3b4926e0c6876cb9a252efa727c1046964dee242be8068cd4d993"
+          }
+        },
+        "kind": "waveform",
+        "source": "IHP SG13CMOS5L ngspice transient simulation"
+      },
+      "R_SETTLING": {
+        "cases": {
+          "bad": {
+            "expected": {
+              "settling_us": 320
+            },
+            "input": "verify/fixtures/g1/settle_bad.json",
+            "sha256": "d5f1c903aa18da7e2f4b2314525d7f973024d154dd0cf08db8560995762c0eef"
+          },
+          "boundary": {
+            "expected": {
+              "settling_us": 247
+            },
+            "input": "verify/fixtures/g1/settle_bnd.json",
+            "sha256": "fad9c05f9c2460452f6e0a7fe7a6b0cdd9d41d6e46c3c4bb5748b9ef1658b1ea"
+          },
+          "good": {
+            "expected": {
+              "settling_us": 184
+            },
+            "input": "verify/fixtures/g1/settle_good.json",
+            "sha256": "1e4640eaa507a0f8f760b3b6fb72324e6b5bca433503f2707548ba37fe7ebfd9"
+          },
+          "missing": {
+            "expected": {
+              "missing": 1
+            },
+            "expected_valid": false,
+            "input": "verify/fixtures/g1/settle_miss.json",
+            "sha256": "7dc386e22fccb03994ed06cb561164205272a488be8d121895fb86de2c654f39"
+          },
+          "reference": {
+            "expected": {
+              "settling_us": 166
+            },
+            "input": "verify/fixtures/g1/settle_ref.json",
+            "sha256": "6faade7355be4bfba3fb0d441ea628fd9e72a8f44630e819f0d5ca8e8923deee"
+          }
+        },
+        "kind": "waveform",
+        "source": "IHP SG13CMOS5L ngspice step settling simulation"
+      }
+    },
+    "qualification_cmd": "verify/run_l1.py",
+    "requirements": {
+      "R_DUTY": {
+        "calculation": "max |measured_ones - expected_code|",
+        "check": "functional",
+        "conditions": {
+          "ff": {
+            "corner": "ff"
+          },
+          "ss": {
+            "corner": "ss"
+          },
+          "tt": {
+            "corner": "tt"
+          }
+        },
+        "corner_axis": "corner",
+        "direction": "max",
+        "domain": {
+          "corner": [
+            "tt",
+            "ss",
+            "ff"
+          ]
+        },
+        "evidence": "digital_trace.json",
+        "idealizations": [],
+        "invalid_policy": "reject simulation error or X/Z output",
+        "limit_scaled": 1,
+        "metric": "pwm_duty_err_lsb",
+        "mode": "deterministic",
+        "node": "W_digital",
+        "owner": "architect",
+        "requirement_id": "R_DUTY",
+        "rounding": "exact integer",
+        "scale": 1,
+        "stimulus": "iverilog 256-cycle sweep across codes 0, 64, 128, 192, 255",
+        "unit": "LSB",
+        "window": "256 clock cycles after reset"
+      },
+      "R_INL": {
+        "assumption_ids": [
+          "ASM_WIRE_CAP"
+        ],
+        "calculation": "max |vout - ideal_vout| / LSB rounded up",
+        "check": "linearity",
+        "conditions": {
+          "ff": {
+            "corner": "ff"
+          },
+          "ss": {
+            "corner": "ss"
+          },
+          "tt": {
+            "corner": "tt"
+          }
+        },
+        "corner_axis": "corner",
+        "direction": "max",
+        "domain": {
+          "corner": [
+            "tt",
+            "ss",
+            "ff"
+          ]
+        },
+        "evidence": "top_trace.json",
+        "idealizations": [
+          "ideal_unity_buffer",
+          "cap_cmomf_nominal_corner_only",
+          "rbias_quiescent_load"
+        ],
+        "invalid_policy": "reject missing code or non-converged tran",
+        "limit_scaled": 2,
+        "metric": "inl_lsb",
+        "mode": "deterministic",
+        "node": "I_top",
+        "owner": "architect",
+        "requirement_id": "R_INL",
+        "rounding": "ceil integer LSB",
+        "scale": 1,
+        "stimulus": "17-code sweep (0,16,32,...,240,255) from iverilog PWM into IHP PDK ngspice lpf_buf + GDS-extracted wire_cap_ff",
+        "unit": "LSB",
+        "window": "steady-state mean Vout (200..256 us)"
+      },
+      "R_RIPPLE": {
+        "assumption_ids": [
+          "ASM_WIRE_CAP"
+        ],
+        "calculation": "peak-to-peak ngspice tran output voltage in mV",
+        "check": "ripple",
+        "conditions": {
+          "ff_1080_-40": {
+            "corner": "ff",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "ff_1080_85": {
+            "corner": "ff",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "ff_1320_-40": {
+            "corner": "ff",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "ff_1320_85": {
+            "corner": "ff",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          },
+          "ss_1080_-40": {
+            "corner": "ss",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "ss_1080_85": {
+            "corner": "ss",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "ss_1320_-40": {
+            "corner": "ss",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "ss_1320_85": {
+            "corner": "ss",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          },
+          "tt_1080_-40": {
+            "corner": "tt",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "tt_1080_85": {
+            "corner": "tt",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "tt_1320_-40": {
+            "corner": "tt",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "tt_1320_85": {
+            "corner": "tt",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          }
+        },
+        "corner_axis": "corner",
+        "direction": "max",
+        "domain": {
+          "corner": [
+            "tt",
+            "ss",
+            "ff"
+          ],
+          "temp_c": {
+            "max": 85,
+            "min": -40,
+            "unit": "C"
+          },
+          "vdd_mv": {
+            "max": 1320,
+            "min": 1080,
+            "unit": "mV"
+          }
+        },
+        "evidence": "analog_trace.json",
+        "idealizations": [
+          "ideal_unity_buffer",
+          "cap_cmomf_nominal_corner_only",
+          "rbias_quiescent_load"
+        ],
+        "invalid_policy": "reject non-converged or missing samples",
+        "limit_scaled": 20,
+        "metric": "ripple_mvpp",
+        "mode": "deterministic",
+        "node": "W_analog",
+        "owner": "architect",
+        "requirement_id": "R_RIPPLE",
+        "rounding": "ceil integer mV",
+        "scale": 1,
+        "stimulus": "1 MHz 50% duty square wave 0..VDD",
+        "unit": "mVpp",
+        "window": "steady state last 20 cycles"
+      },
+      "R_SETTLING": {
+        "assumption_ids": [
+          "ASM_CAP_MODEL",
+          "ASM_RBIAS_MODEL"
+        ],
+        "calculation": "last time output leaves +/-1% band around VDD/2 in us",
+        "check": "settling",
+        "conditions": {
+          "ff_1080_-40": {
+            "corner": "ff",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "ff_1080_85": {
+            "corner": "ff",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "ff_1320_-40": {
+            "corner": "ff",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "ff_1320_85": {
+            "corner": "ff",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          },
+          "ss_1080_-40": {
+            "corner": "ss",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "ss_1080_85": {
+            "corner": "ss",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "ss_1320_-40": {
+            "corner": "ss",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "ss_1320_85": {
+            "corner": "ss",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          },
+          "tt_1080_-40": {
+            "corner": "tt",
+            "temp_c": -40,
+            "vdd_mv": 1080
+          },
+          "tt_1080_85": {
+            "corner": "tt",
+            "temp_c": 85,
+            "vdd_mv": 1080
+          },
+          "tt_1320_-40": {
+            "corner": "tt",
+            "temp_c": -40,
+            "vdd_mv": 1320
+          },
+          "tt_1320_85": {
+            "corner": "tt",
+            "temp_c": 85,
+            "vdd_mv": 1320
+          }
+        },
+        "corner_axis": "corner",
+        "direction": "max",
+        "domain": {
+          "corner": [
+            "tt",
+            "ss",
+            "ff"
+          ],
+          "temp_c": {
+            "max": 85,
+            "min": -40,
+            "unit": "C"
+          },
+          "vdd_mv": {
+            "max": 1320,
+            "min": 1080,
+            "unit": "mV"
+          }
+        },
+        "evidence": "analog_trace.json",
+        "idealizations": [
+          "ideal_unity_buffer",
+          "cap_cmomf_nominal_corner_only",
+          "rbias_quiescent_load"
+        ],
+        "invalid_policy": "reject non-converged or missing settling waveform",
+        "limit_scaled": 250,
+        "metric": "settling_us",
+        "mode": "deterministic",
+        "node": "W_analog",
+        "owner": "architect",
+        "requirement_id": "R_SETTLING",
+        "rounding": "ceil integer us",
+        "scale": 1,
+        "stimulus": "step 0 -> VDD/2",
+        "unit": "us",
+        "window": "time until output remains within +/-1% of VDD/2"
+      }
+    },
+    "schema": "prism.design-contract/v1"
+  },
+  "epoch": 1,
+  "integration_gate": {
+    "corners": [
+      "tt",
+      "ss",
+      "ff"
+    ],
+    "node": "I_top",
+    "oracle_cmd": "verify/run_top.py",
+    "recipe": "tt-top-1x1/v2",
+    "required_checks": [
+      "linearity",
+      "drc",
+      "lvs",
+      "pex_post_sim"
+    ],
+    "testbench": "verify/run_top.py"
+  },
+  "measurement_tolerances": {
+    "I_top.inl_lsb": 0,
+    "W_analog.ripple_mvpp": 1,
+    "W_analog.settling_us": 2
+  },
+  "regret_policy": {
+    "failure_weight": 1000000,
+    "max_defect_risk_ppm": 5000,
+    "min_net_evi": 25,
+    "stale_reverify_weight": 150,
+    "target_gap_weight": 10000
+  },
+  "schema": "prism.development-plan/v1",
+  "subagent_tasks": {
+    "W_analog": {
+      "architect": "Design 1st-order RC LPF and unity buffer meeting ripple and settling inside 70x100 um",
+      "builder": "Tune r_ohm and c_pf inside workspace/cells/W_analog/ only",
+      "escalation": "level1_eco_or_human_review",
+      "max_attempts": 3,
+      "reviewer": "Cross-vendor audit of ripple, settling, and idealization disclosure",
+      "write_scope": [
+        "workspace/cells/W_analog/design.json",
+        "workspace/cells/W_analog/lpf_buf.cir"
+      ]
+    },
+    "W_digital": {
+      "architect": "Design 8-bit 1st-order sigma-delta PWM DAC core with watchdog",
+      "builder": "Edit only workspace/cells/W_digital/ to satisfy duty-cycle accuracy and synthesis area",
+      "escalation": "level1_eco_or_human_review",
+      "max_attempts": 3,
+      "reviewer": "Cross-vendor audit of RTL functionality, reset, and watchdog coverage",
+      "write_scope": [
+        "workspace/cells/W_digital/design.json",
+        "workspace/cells/W_digital/tt_um_prism_pwmdac_dig.v"
+      ]
+    }
+  }
+}
